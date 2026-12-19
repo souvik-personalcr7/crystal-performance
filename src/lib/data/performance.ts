@@ -1,6 +1,8 @@
 import "server-only";
+import { requireEmployee, requireManager } from "@/lib/auth/session";
 import {
   createServerSupabaseClient,
+  formatSafeDatabaseError,
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
 import {
@@ -69,13 +71,14 @@ function normalizeReview(row: Record<string, unknown>): Review {
 }
 
 export async function getManagerDashboardData(): Promise<ManagerDashboardData> {
+  await requireManager();
   const currentMonth = getCurrentMonthKey();
 
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
       error:
-        "Supabase environment variables are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env.local.",
+        "Supabase server environment variables are not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local.",
       currentMonth,
       stats: {
         totalEmployees: 0,
@@ -105,8 +108,8 @@ export async function getManagerDashboardData(): Promise<ManagerDashboardData> {
           .order("created_at", { ascending: false }),
       ]);
 
-    if (empErr) throw new Error(empErr.message);
-    if (revErr) throw new Error(revErr.message);
+    if (empErr) throw new Error(formatSafeDatabaseError(empErr));
+    if (revErr) throw new Error(formatSafeDatabaseError(revErr));
 
     const employees = (employeesRaw ?? []) as Employee[];
     const reviews = ((reviewsRaw ?? []) as Record<string, unknown>[]).map(
@@ -159,7 +162,6 @@ export async function getManagerDashboardData(): Promise<ManagerDashboardData> {
           )
         : 0;
 
-    // Group reviews by review_month ascending for Recharts trend lines
     const monthBuckets = new Map<
       string,
       {
@@ -254,6 +256,8 @@ export async function getManagerEmployeeProfile(employeeId: string): Promise<{
   employee: Employee | null;
   reviews: Review[];
 }> {
+  await requireManager();
+
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
@@ -275,8 +279,8 @@ export async function getManagerEmployeeProfile(employeeId: string): Promise<{
           .order("review_month", { ascending: false }),
       ]);
 
-    if (empErr) throw new Error(empErr.message);
-    if (revErr) throw new Error(revErr.message);
+    if (empErr) throw new Error(formatSafeDatabaseError(empErr));
+    if (revErr) throw new Error(formatSafeDatabaseError(revErr));
 
     return {
       configured: true,
@@ -286,7 +290,8 @@ export async function getManagerEmployeeProfile(employeeId: string): Promise<{
   } catch (err) {
     return {
       configured: true,
-      error: err instanceof Error ? err.message : "Failed to load employee profile.",
+      error:
+        err instanceof Error ? err.message : "Failed to load employee profile.",
       employee: null,
       reviews: [],
     };
@@ -298,6 +303,8 @@ export async function getReviewByIdForManager(reviewId: string): Promise<{
   error?: string;
   review: ReviewWithEmployee | null;
 }> {
+  await requireManager();
+
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
@@ -314,7 +321,7 @@ export async function getReviewByIdForManager(reviewId: string): Promise<{
       .eq("id", reviewId)
       .maybeSingle();
 
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatSafeDatabaseError(error));
     if (!data || !data.employees) {
       return { configured: true, review: null };
     }
@@ -339,11 +346,17 @@ export async function getReviewByIdForManager(reviewId: string): Promise<{
 export async function getEmployeeDashboardData(
   employeeCode: string
 ): Promise<EmployeeDashboardData> {
+  const session = await requireEmployee();
+  const effectiveCode = session.employeeCode!;
+  if (employeeCode !== effectiveCode) {
+    throw new Error("Forbidden: Cannot access another employee's data.");
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
       error:
-        "Supabase environment variables are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env.local.",
+        "Supabase server environment variables are not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local.",
       employee: null,
       reviews: [],
       stats: {
@@ -360,14 +373,14 @@ export async function getEmployeeDashboardData(
     const { data: employee, error: empErr } = await supabase
       .from("employees")
       .select("*")
-      .eq("employee_code", employeeCode)
+      .eq("employee_code", effectiveCode)
       .maybeSingle();
 
-    if (empErr) throw new Error(empErr.message);
+    if (empErr) throw new Error(formatSafeDatabaseError(empErr));
     if (!employee) {
       return {
         configured: true,
-        error: `No employee record found for code ${employeeCode}. Ensure seed.sql has been executed.`,
+        error: `No employee record found for code ${effectiveCode}. Ensure seed.sql has been executed.`,
         employee: null,
         reviews: [],
         stats: {
@@ -385,7 +398,7 @@ export async function getEmployeeDashboardData(
       .eq("employee_id", employee.id)
       .order("review_month", { ascending: false });
 
-    if (revErr) throw new Error(revErr.message);
+    if (revErr) throw new Error(formatSafeDatabaseError(revErr));
 
     const reviews = ((reviewsRaw ?? []) as Record<string, unknown>[]).map(
       normalizeReview
@@ -436,6 +449,12 @@ export async function getReviewByIdForEmployee(
   employee: Employee | null;
   review: Review | null;
 }> {
+  const session = await requireEmployee();
+  const effectiveCode = session.employeeCode!;
+  if (employeeCode !== effectiveCode) {
+    throw new Error("Forbidden: Cannot access another employee's review.");
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
@@ -450,15 +469,14 @@ export async function getReviewByIdForEmployee(
     const { data: employee, error: empErr } = await supabase
       .from("employees")
       .select("*")
-      .eq("employee_code", employeeCode)
+      .eq("employee_code", effectiveCode)
       .maybeSingle();
 
-    if (empErr) throw new Error(empErr.message);
+    if (empErr) throw new Error(formatSafeDatabaseError(empErr));
     if (!employee) {
       return { configured: true, employee: null, review: null };
     }
 
-    // Strict ownership enforcement: filter by BOTH review id AND employee_id
     const { data: reviewRaw, error: revErr } = await supabase
       .from("reviews")
       .select("*")
@@ -466,7 +484,7 @@ export async function getReviewByIdForEmployee(
       .eq("employee_id", employee.id)
       .maybeSingle();
 
-    if (revErr) throw new Error(revErr.message);
+    if (revErr) throw new Error(formatSafeDatabaseError(revErr));
 
     return {
       configured: true,

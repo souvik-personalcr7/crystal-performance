@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import {
   createServerSupabaseClient,
+  formatSafeDatabaseError,
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
 import { createReviewSchema } from "@/lib/validations/schemas";
@@ -41,7 +42,10 @@ export async function GET(request: Request) {
         .maybeSingle();
 
       if (empErr) {
-        return NextResponse.json({ error: empErr.message }, { status: 500 });
+        return NextResponse.json(
+          { error: formatSafeDatabaseError(empErr) },
+          { status: 500 }
+        );
       }
       if (!employee) {
         return NextResponse.json(
@@ -64,7 +68,10 @@ export async function GET(request: Request) {
         .order("review_month", { ascending: false });
 
       if (revErr) {
-        return NextResponse.json({ error: revErr.message }, { status: 500 });
+        return NextResponse.json(
+          { error: formatSafeDatabaseError(revErr) },
+          { status: 500 }
+        );
       }
 
       return NextResponse.json({ reviews: reviews ?? [] });
@@ -83,7 +90,10 @@ export async function GET(request: Request) {
 
     const { data, error } = await query;
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSafeDatabaseError(error) },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ reviews: data ?? [] });
@@ -148,7 +158,10 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (empErr) {
-      return NextResponse.json({ error: empErr.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSafeDatabaseError(empErr) },
+        { status: 500 }
+      );
     }
     if (!employee) {
       return NextResponse.json(
@@ -166,7 +179,10 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (dupErr) {
-      return NextResponse.json({ error: dupErr.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSafeDatabaseError(dupErr) },
+        { status: 500 }
+      );
     }
     if (existing) {
       return NextResponse.json(
@@ -214,7 +230,10 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
-      return NextResponse.json({ error: insertErr.message }, { status: 500 });
+      return NextResponse.json(
+        { error: formatSafeDatabaseError(insertErr) },
+        { status: 500 }
+      );
     }
 
     revalidatePath("/manager/dashboard");

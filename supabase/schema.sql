@@ -69,13 +69,18 @@ CREATE TRIGGER trg_compute_review_average_score
 -- PROTOTYPE SECURITY NOTE & PRODUCTION RLS PLAN
 -- ============================================================================
 -- For this prototype, all data access runs through Next.js Server Components
--- and Route Handlers using the server-only SUPABASE_SERVICE_ROLE_KEY after
--- validating the HTTP-only HMAC-signed session cookie.
+-- and Route Handlers using the server-only SUPABASE_SECRET_KEY (service_role)
+-- after validating the HTTP-only HMAC-signed session cookie.
 --
--- Enabling RLS with no anon policies prevents direct unauthenticated access
--- via the public anon key while allowing server-side service-role queries.
+-- Enabling RLS with no anon/authenticated policies blocks direct public
+-- access while allowing the server-only service_role admin client to operate.
 ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.employees, public.reviews FROM anon, authenticated;
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.employees TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.reviews TO service_role;
 
 -- Production Migration Plan (when switching from demo login to Supabase Auth):
 -- 1. Link employees.auth_user_id UUID REFERENCES auth.users(id) and store role
