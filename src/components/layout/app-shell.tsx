@@ -88,6 +88,34 @@ export function AppShell({
   const [notifOpen, setNotifOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
 
+  React.useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+
+    const applyLock = () => {
+      if (window.innerWidth < 1024) {
+        document.body.style.overflow = "hidden";
+        document.documentElement.style.overflow = "hidden";
+        document.body.style.overscrollBehavior = "none";
+      } else {
+        setSidebarOpen(false);
+      }
+    };
+
+    applyLock();
+    window.addEventListener("resize", applyLock);
+
+    return () => {
+      window.removeEventListener("resize", applyLock);
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [sidebarOpen]);
+
   const navItems = user.role === "manager" ? MANAGER_NAV : EMPLOYEE_NAV;
 
   async function handleLogout() {
@@ -114,7 +142,7 @@ export function AppShell({
       {/* Mobile backdrop */}
       {sidebarOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-[1px] touch-none lg:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -123,12 +151,12 @@ export function AppShell({
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-out lg:translate-x-0 lg:static lg:shrink-0",
+          "fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 lg:shrink-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
         {/* Brand */}
-        <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between">
+        <div className="h-16 shrink-0 px-5 border-b border-slate-200 flex items-center justify-between">
           <Link
             href={
               user.role === "manager"
@@ -192,7 +220,7 @@ export function AppShell({
         </nav>
 
         {/* User Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/70">
+        <div className="shrink-0 p-4 border-t border-slate-200 bg-slate-50/70">
           <div className="flex items-center gap-3 mb-3">
             <div className="h-9 w-9 rounded-full bg-indigo-100 text-indigo-700 font-semibold text-xs flex items-center justify-center shrink-0">
               {user.name

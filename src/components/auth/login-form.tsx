@@ -7,9 +7,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import {
   AlertCircle,
+  Eye,
+  EyeOff,
   Lock,
   Mail,
-  ShieldCheck,
   Sparkles,
   UserCheck,
 } from "lucide-react";
@@ -42,6 +43,7 @@ const DEMO_ACCOUNTS = [
 export function LoginForm() {
   const router = useRouter();
   const [serverError, setServerError] = React.useState<string | null>(null);
+  const [showPassword, setShowPassword] = React.useState(false);
 
   const {
     register,
@@ -91,8 +93,8 @@ export function LoginForm() {
 
   return (
     <Card className="w-full max-w-md border-slate-200 shadow-sm">
-      <CardContent className="p-6 sm:p-8">
-        <div className="flex items-center gap-3 mb-6">
+      <CardContent className="p-5 sm:p-6">
+        <div className="flex items-center gap-3 mb-4">
           <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
             <Sparkles className="h-5 w-5" />
           </div>
@@ -106,11 +108,11 @@ export function LoginForm() {
           </div>
         </div>
 
-        <div className="mb-6">
+        <div className="mb-4">
           <h2 className="text-xl font-semibold text-slate-900">
             Sign in to your workspace
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-slate-500">
             Enter your Crystal Group credentials or choose a demo account below.
           </p>
         </div>
@@ -118,15 +120,15 @@ export function LoginForm() {
         {serverError ? (
           <div
             role="alert"
-            className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800"
+            className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
           >
             <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
             <span>{serverError}</span>
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+          <div className="space-y-1">
             <Label htmlFor="email">Email Address</Label>
             <div className="relative">
               <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
@@ -144,18 +146,31 @@ export function LoginForm() {
             ) : null}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <Label htmlFor="password">Password</Label>
             <div className="relative">
               <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
               <Input
                 id="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="Enter password"
-                className="pl-9"
+                className="pl-9 pr-10"
                 {...register("password")}
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? (
+                  <Eye className="h-4 w-4" />
+                ) : (
+                  <EyeOff className="h-4 w-4" />
+                )}
+              </button>
             </div>
             {errors.password ? (
               <p className="text-xs text-rose-600">{errors.password.message}</p>
@@ -168,20 +183,20 @@ export function LoginForm() {
         </form>
 
         {/* Demo Account Quick Fill */}
-        <div className="mt-6 pt-6 border-t border-slate-200">
-          <div className="flex items-center gap-1.5 mb-3">
+        <div className="mt-4 pt-4 border-t border-slate-200">
+          <div className="flex items-center gap-1.5 mb-2">
             <UserCheck className="h-4 w-4 text-indigo-600" />
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
               Quick Demo Credentials
             </p>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {DEMO_ACCOUNTS.map((acc) => (
               <button
                 key={acc.email}
                 type="button"
                 onClick={() => fillDemoAccount(acc.email, acc.password)}
-                className="w-full flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs hover:border-indigo-300 hover:bg-indigo-50/50 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-left text-xs hover:border-indigo-300 hover:bg-indigo-50/50 transition-colors cursor-pointer"
               >
                 <div>
                   <p className="font-medium text-slate-900">{acc.label}</p>
@@ -196,14 +211,9 @@ export function LoginForm() {
             ))}
           </div>
 
-          <div className="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[11px] text-slate-500 border border-slate-200/70">
-            <ShieldCheck className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-            <p>
-              Prototype notice: Demo credentials are validated server-side with
-              an HTTP-only signed session cookie. Not suitable for production
-              without Supabase Auth and RLS.
-            </p>
-          </div>
+          <p className="mt-4 text-center text-xs text-slate-400">
+            Crystal Group • Internal Performance Management Prototype
+          </p>
         </div>
       </CardContent>
     </Card>
